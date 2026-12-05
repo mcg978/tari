@@ -49,6 +49,10 @@ serde_repr = "0.1.8"
 serde_valid = "2"
 strum_macros = "0.22"
 tari_crypto = { workspace = true, features = ["borsh"] }
+ml-dsa = "0.1.2"
+pqcrypto-falcon = "0.4.1"
+pqcrypto-traits = "0.3"
+hybrid-array = "0.4"
 
 thiserror = { workspace = true }
 serde = { workspace = true, features = ["derive"] }

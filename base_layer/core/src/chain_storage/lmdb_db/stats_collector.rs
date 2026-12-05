@@ -34,43 +34,34 @@
 //! ## Usage Example
 //!
 //! ```no_run
-//! use std::{thread, time::Duration};
+//! # use tari_core::chain_storage::LMDBStatsCollector;
+//! # fn main() {
+//! // Create a stats collector for tracking a migration over 1000 blocks.
+//! let collector = LMDBStatsCollector::with_total_height(1000);
 //!
-//! // Create a stats collector for tracking
-//! let collector = StatsCollector::with_total_height(1000);
-//!
-//! // Subscribe to progress updates
+//! // Subscribe to progress updates (watch channel).
 //! let mut progress_receiver = collector.subscribe();
 //!
-//! // Subscribe additional receivers for multiple consumers
+//! // Subscribe additional receivers for multiple consumers.
 //! let mut ui_receiver = collector.subscribe_sender();
 //! let mut logging_receiver = collector.subscribe_sender();
+//! assert_eq!(collector.additional_subscribers_count(), 2);
 //!
-//! // Or add an existing sender
+//! // Or add an existing sender.
 //! let (external_sender, external_receiver) =
 //!     tokio::sync::watch::channel(collector.current_stats());
 //! collector.add_sender(external_sender);
 //!
-//! // Simulate work being done
-//! for i in 0..=1000 {
-//!     // Update progress - all subscribers will receive the update
-//!     collector.update_progress(i);
+//! // Simulate a migration phase update, then inspect the current stats.
+//! collector.set_current_db_version(1);
+//! collector.set_target_db_version(2);
+//! collector.set_migration_phase(Default::default());
+//! let stats = collector.current_stats();
+//! println!("Stats snapshot: {stats:?}");
 //!
-//!     // Check current stats
-//!     let percentage = collector.progress_percentage();
-//!
-//!     if i % 100 == 0 {
-//!         println!("Progress: {:.1}%, Ops/sec: {:.2}", percentage, ops_per_sec);
-//!         println!(
-//!             "Additional subscribers: {}",
-//!             collector.additional_subscribers_count()
-//!         );
-//!     }
-//!
-//!     // Simulate some work
-//!     thread::sleep(Duration::from_millis(10));
-//! }
-//! ```
+//! let _ = (&mut progress_receiver, &mut ui_receiver, &mut logging_receiver, external_receiver);
+//! # }
+//! 
 
 use std::{
     collections::HashMap,

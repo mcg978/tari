@@ -89,6 +89,7 @@ pub use lmdb_db::{
     CheckFailure,
     DatabaseStats,
     LMDBDatabase,
+    LMDBStatsCollector,
     MigrationPhase,
     PayrefRebuildStatus,
     create_lmdb_database,

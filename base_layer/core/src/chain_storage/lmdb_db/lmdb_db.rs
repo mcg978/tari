@@ -36,15 +36,20 @@
 //!
 //! ```no_run
 //! # use std::path::Path;
-//! # use tokio::sync::watch;
 //! # use tari_storage::lmdb_store::LMDBConfig;
-//! # use crate::consensus::ConsensusManager;
-//! # use crate::chain_storage::lmdb_db::stats_collector::DatabaseStats;
+//! # use tari_core::chain_storage::{create_lmdb_database, create_lmdb_database_with_stats_channel};
+//! # use tari_common::configuration::Network;
+//! # use tari_core::consensus::{BaseNodeConsensusManager, BaseNodeConsensusManagerBuilder};
+//! # use tokio::sync::watch;
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! # // Build the consensus rules the database will validate against.
+//! # let consensus_rules: BaseNodeConsensusManager =
+//! #     BaseNodeConsensusManagerBuilder::new(Network::LocalNet).build()?;
 //! // Create database with automatic stats collection
 //! let db = create_lmdb_database(
 //!     Path::new("./test_db"),
 //!     LMDBConfig::default(),
-//!     ConsensusManager::default(),
+//!     consensus_rules.clone(),
 //! )?;
 //!
 //! // Access the stats collector
@@ -57,25 +62,19 @@
 //! let ui_receiver = stats_collector.subscribe_sender();
 //! let logging_receiver = stats_collector.subscribe_sender();
 //!
-//! // Check current progress
-//! let current_progress = stats_collector.progress_percentage();
-//! let ops_per_second = stats_collector.operations_per_second();
-//! println!(
-//!     "Progress: {:.1}%, Ops/sec: {:.2}",
-//!     current_progress, ops_per_second
-//! );
-//!
-//! // Alternative: Create database with external stats channel
-//! let (stats_sender, mut stats_receiver) = watch::channel(DatabaseStats::default());
+//! // Alternative: Create database with an external stats channel
+//! let (stats_sender, stats_receiver) = watch::channel(Default::default());
 //! let db_with_channel = create_lmdb_database_with_stats_channel(
 //!     Path::new("./test_db_with_channel"),
 //!     LMDBConfig::default(),
-//!     ConsensusManager::default(),
+//!     consensus_rules.clone(),
 //!     Some(stats_sender),
 //! )?;
-//!
 //! // The stats_receiver will automatically receive updates from the database
-//! // as operations are performed
+//! // as operations are performed.
+//! let _ = (stats_collector, progress_receiver, ui_receiver, logging_receiver, stats_receiver, db_with_channel);
+//! # Ok(())
+//! # }
 //! ```
 //!
 //! The stats collector is automatically updated during:

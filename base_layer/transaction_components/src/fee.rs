@@ -102,6 +102,8 @@ impl Fee {
             num_inputs,
             num_outputs,
             rounded_features_and_scripts_byte_size,
+            self.weighting()
+                .estimate_crypto_bytes(num_kernels, num_inputs, num_outputs),
         );
         // Saturating multiplication is used here to prevent overflow only; invalid values will be caught with
         // validation

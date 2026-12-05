@@ -53,6 +53,7 @@ impl From<ConsensusConstants> for grpc::ConsensusConstants {
             input_weight: cc.transaction_weight_params().params().input_weight,
             output_weight: cc.transaction_weight_params().params().output_weight,
             features_and_scripts_bytes_per_gram,
+            ..Default::default() // crypto_bytes_per_gram not exposed over gRPC yet (proto unchanged)
         };
         let output_version_range = cc.output_version_range();
         let outputs = grpc::Range {

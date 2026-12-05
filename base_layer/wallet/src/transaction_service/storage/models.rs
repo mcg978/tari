@@ -392,6 +392,9 @@ impl CompletedTransaction {
             num_inputs,
             num_outputs,
             features_and_scripts_size,
+            fee_calculator
+                .weighting()
+                .estimate_crypto_bytes(1, num_inputs, num_outputs),
         );
 
         let fee_per_gram = if weight_in_grams > 0 {

@@ -44,7 +44,7 @@ use crate::{
         TransactionKernelVersion,
         TransactionOutputVersion,
     },
-    weight::TransactionWeight,
+    weight::{TransactionWeight, WeightParams},
 };
 
 const ANNUAL_BLOCKS: u64 = 30 /* blocks/hr */ * 24 /* hr /d */ * 366 /* days / yr */;
@@ -265,14 +265,35 @@ pub struct OutputVersionRange {
     pub opcode: RangeInclusive<OpcodeVersion>,
 }
 
-/// All V0 for Inputs, Outputs + Features, Kernels
-fn version_zero() -> (
+
+/// Migration-safe PQ activation (audit GATE 3): era entry enabling V1PqHybrid
+/// kernels + the crypto-bytes fee meter from `at_height`. Test networks append
+/// this; mainnet only after the community activation decision.
+fn pq_activation_era(base: &ConsensusConstants, at_height: u64) -> ConsensusConstants {
+    let mut era = base.clone();
+    era.effective_from_height = at_height;
+    era.kernel_version_range =
+        TransactionKernelVersion::V0..=TransactionKernelVersion::V1PqHybrid;
+    era.transaction_weight = TransactionWeight::new(WeightParams::v2_pq_era());
+    era
+}
+
+/// All V0 for Inputs, Outputs + Features, Kernels.
+/// `pq_active=false` (genesis/default) keeps the consensus-compatible V0-only range;
+/// PQ activation goes ONLY through an explicit era entry (see `pq_activation_era`).
+fn version_zero(
+    pq_active: bool,
+) -> (
     RangeInclusive<TransactionInputVersion>,
     OutputVersionRange,
     RangeInclusive<TransactionKernelVersion>,
 ) {
     let input_version_range = TransactionInputVersion::V0..=TransactionInputVersion::V0;
-    let kernel_version_range = TransactionKernelVersion::V0..=TransactionKernelVersion::V0;
+    let kernel_version_range = if pq_active {
+        TransactionKernelVersion::V0..=TransactionKernelVersion::V1PqHybrid
+    } else {
+        TransactionKernelVersion::V0..=TransactionKernelVersion::V0
+    };
     let output_version_range = OutputVersionRange {
         outputs: TransactionOutputVersion::V0..=TransactionOutputVersion::V0,
         features: OutputFeaturesVersion::V0..=OutputFeaturesVersion::V0,
@@ -962,8 +983,8 @@ impl ConsensusConstants {
             max_difficulty: Difficulty::min(),
             target_time: 360,
         });
-        let (input_version_range, output_version_range, kernel_version_range) = version_zero();
-        let consensus_constants = vec![ConsensusConstants {
+        let (input_version_range, output_version_range, kernel_version_range) = version_zero(false);
+        let mut consensus_constants = vec![ConsensusConstants {
             effective_from_height: 0,
             coinbase_min_maturity: 2,
             blockchain_version: BlockVersion::V0,
@@ -1014,6 +1035,17 @@ impl ConsensusConstants {
             pow_backoff_cap: POW_BACKOFF_CAP,
             max_block_body_bytes: MAX_BLOCK_BODY_BYTES,
         }];
+        // Migration-safe PQ activation (audit GATE 3): localnet (our test network)
+        // enables hybrid kernels + crypto-bytes fee meter at height 1. Genesis-era
+        // stays V0-only so the pre-activation chain is upstream-compatible.
+        // UNSCHEDULED (u64::MAX) by default: ConsensusConstantsBuilder skips
+        // unscheduled eras, so wallets/fees keep pre-activation semantics; a test
+        // or node can schedule it via ConsensusConstantsBuilder when it needs hybrid
+        // kernels (see ConsensusConstants::localnet() in pq_hybrid_kernel tests).
+        consensus_constants.push(pq_activation_era(
+            &consensus_constants[0],
+            UNSCHEDULED_ACTIVATION_HEIGHT,
+        ));
         consensus_constants
     }
 
@@ -1046,7 +1078,7 @@ impl ConsensusConstants {
             max_difficulty: Difficulty::max(),
             target_time: randomx_target_time,
         });
-        let (input_version_range, output_version_range, kernel_version_range) = version_zero();
+        let (input_version_range, output_version_range, kernel_version_range) = version_zero(false);
         let con_1 = ConsensusConstants {
             effective_from_height: 0,
             coinbase_min_maturity: 6,
@@ -1133,7 +1165,7 @@ impl ConsensusConstants {
             target_time: 60,
         });
 
-        let (input_version_range, output_version_range, kernel_version_range) = version_zero();
+        let (input_version_range, output_version_range, kernel_version_range) = version_zero(false);
         let consensus_constants1 = ConsensusConstants {
             effective_from_height: 0,
             coinbase_min_maturity: 6,
@@ -1280,7 +1312,7 @@ impl ConsensusConstants {
             max_difficulty: Difficulty::max(),
             target_time: 240,
         });
-        let (input_version_range, output_version_range, kernel_version_range) = version_zero();
+        let (input_version_range, output_version_range, kernel_version_range) = version_zero(false);
         let con_1 = ConsensusConstants {
             effective_from_height: 0,
             coinbase_min_maturity: 360,
@@ -1356,7 +1388,7 @@ impl ConsensusConstants {
             max_difficulty: Difficulty::max(),
             target_time: 240,
         });
-        let (input_version_range, output_version_range, kernel_version_range) = version_zero();
+        let (input_version_range, output_version_range, kernel_version_range) = version_zero(false);
         let con_1 = ConsensusConstants {
             effective_from_height: 0,
             coinbase_min_maturity: 360,
@@ -1493,7 +1525,7 @@ impl ConsensusConstants {
             max_difficulty: Difficulty::max(),
             target_time: 240,
         });
-        let (input_version_range, output_version_range, kernel_version_range) = version_zero();
+        let (input_version_range, output_version_range, kernel_version_range) = version_zero(false);
         let con_1 = ConsensusConstants {
             effective_from_height: 0,
             coinbase_min_maturity: 720,

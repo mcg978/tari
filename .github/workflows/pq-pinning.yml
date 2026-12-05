@@ -1,0 +1,52 @@
+# H5: consensus-crypto pinning guard (audit finding — PQ crate drift breaks
+# verify-path reproducibility across the validator fleet). CI gate, not advisory.
+
+name: pq-consensus-pinning
+
+on:
+  pull_request:
+  push:
+    branches: [pq-migration]
+
+jobs:
+  pin-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assert exact PQ crate versions in Cargo.lock
+        run: |
+          set -euo pipefail
+          check() {
+            local crate="$1" want="$2"
+            local got
+            got=$(awk -v c="$crate" '
+              $0 == "name = \"" c "\"" { inb=1; next }
+              inb && /^version = / { gsub(/"/, "", $0); sub(/^version = /, "", $0); print $0; exit }
+            ' Cargo.lock)
+            if [ "$got" != "$want" ]; then
+              echo "::error::$crate version $got != pinned $want"
+              exit 1
+            fi
+          }
+          check "pqcrypto-falcon" "0.4.1"
+          check "ml-dsa" "0.1.2"
+          # semver-compatible check: lock carries the resolved patch, pin says ^0.3
+          semver_check() {
+            local crate="$1" prefix="$2"
+            local got
+            got=$(awk -v c="$crate" '$0 == "name = \"" c "\"" { inb=1; next } inb && /^version = / { gsub(/"/, "", $0); sub(/^version = /, "", $0); print $0; exit }' Cargo.lock)
+            case "$got" in
+              "$prefix"*) echo "$crate $got ok (^$prefix)" ;;
+              *) echo "::error::$crate version $got != pinned ^$prefix"; exit 1 ;;
+            esac
+          }
+          semver_check "pqcrypto-traits" "0.3"
+
+      # Constant-time policy note (audit): verifier-side PQ verify has no secrets,
+      # so PQClean 'clean' builds are acceptable for node validation. SIGNER-side
+      # (wallets) MUST use CT-hardened builds — enforced at packaging time:
+      #   - ML-DSA via RustCrypto ml-dsa (Rust, auditable, no C toolchain drift)
+      #   - Falcon only node/registry-side until a CT build is bundled
+      # This job documents and locks versions; CT wallet builds are gated at
+      # release packaging (see PATCH_PLAN.md H5).

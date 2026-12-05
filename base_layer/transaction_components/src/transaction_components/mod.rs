@@ -57,6 +57,7 @@ pub mod encrypted_data;
 mod error;
 mod kernel_builder;
 mod kernel_features;
+pub mod pq_kernel_sig;
 mod kernel_sum;
 pub mod memo_field;
 pub use memo_field::MemoField;

@@ -35,7 +35,7 @@ pub use lmdb_db::{
     recovery_lmdb_path,
 };
 use serde::{Deserialize, Serialize};
-pub use stats_collector::{DatabaseStats, MigrationPhase};
+pub use stats_collector::{DatabaseStats, LMDBStatsCollector, MigrationPhase};
 use tari_common_types::types::HashOutput;
 use tari_crypto::hash_domain;
 use tari_transaction_components::transaction_components::{TransactionInput, TransactionKernel, TransactionOutput};
